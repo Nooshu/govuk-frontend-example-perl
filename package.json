@@ -1,0 +1,37 @@
+{
+  "name": "govuk-frontend-example-perl",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Perl line of the GDS-compliant GOV.UK Frontend template. Server-rendered HTML from Mojolicious (native Perl component renderers); Node only for govuk-frontend pin, Sass, and shared baseline tests; no SPA UI frameworks.",
+  "type": "module",
+  "imports": {
+    "#baseline": "./baseline/index.mjs"
+  },
+  "engines": {
+    "node": ">=22",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "build:styles": "node scripts/build-styles-cli.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint:md": "markdownlint-cli2",
+    "verify:docs": "npm run format:check && npm run lint:md",
+    "audit:npm": "node --test tests/audit-npm.test.mjs && node scripts/audit-npm.mjs && npm audit signatures && node scripts/check-npm-lockfile.mjs",
+    "start": "npm run build:styles && PERL5LIB=lib:local/lib/perl5 perl script/govuk-example",
+    "test:baseline": "node --test --experimental-test-coverage --test-coverage-include='baseline/**/*.mjs' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 tests/baseline.test.mjs",
+    "test:styles": "node --test --experimental-test-coverage --test-coverage-include='scripts/build-styles.mjs' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 tests/styles.test.mjs",
+    "test:perl": "PERL5LIB=lib:local/lib/perl5 prove -r t",
+    "test": "npm run test:baseline && npm run test:styles && npm run build:styles && npm run test:perl",
+    "verify": "npm run verify:docs && npm run audit:npm && npm run build:styles && npm test",
+    "sync:template": "./scripts/sync-from-template.sh"
+  },
+  "devDependencies": {
+    "markdownlint-cli2": "0.24.2",
+    "prettier": "3.9.9",
+    "sass": "1.105.1"
+  },
+  "dependencies": {
+    "govuk-frontend": "6.5.1"
+  }
+}

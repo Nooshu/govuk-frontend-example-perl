@@ -1,0 +1,33 @@
+#!/usr/bin/env perl
+
+# Runs the fishing rod licence example service.
+#
+# With no arguments it starts Mojo::Server::Daemon on HOST:PORT (default 0.0.0.0:3000, IPv4).
+# Any arguments go to Mojolicious::Commands instead, e.g. `script/govuk-example routes` or
+# `script/govuk-example get /health`.
+#
+# NODE_ENV=production turns off the component catalogue and example pages unless
+# DEMOS_ENABLED=true.
+
+use v5.34;
+use warnings;
+
+use FindBin qw($Bin);
+use lib "$Bin/../lib", "$Bin/../local/lib/perl5";
+
+use Mojolicious::Commands;
+
+use GovukExample::Config;
+
+unless (@ARGV) {
+    my $settings = eval { GovukExample::Config->new } or die "the service could not start: $@";
+    my $installed = $settings->installed_frontend_version // 'not installed';
+    warn sprintf "govuk-frontend %s expected, %s found in node_modules; run `npm ci`\n",
+      $settings->frontend_version, $installed
+      if $installed ne $settings->frontend_version;
+    printf STDERR "example service starting addr=%s govukFrontend=%s demos=%s\n",
+      $settings->listen, $settings->frontend_version, $settings->demos_enabled ? 'true' : 'false';
+    @ARGV = ( 'daemon', '--listen', $settings->listen );
+}
+
+Mojolicious::Commands->start_app('GovukExample');

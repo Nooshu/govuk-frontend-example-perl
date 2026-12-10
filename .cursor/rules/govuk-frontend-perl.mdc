@@ -1,0 +1,82 @@
+---
+description: Build a GOV.UK Frontend compatible server-rendered implementation using Perl and Mojolicious
+alwaysApply: true
+---
+
+# Project goal
+
+Build a server-rendered UK government service using Perl and Mojolicious that produces HTML compatible with GOV.UK Frontend.
+
+The project demonstrates that GOV.UK Frontend does not depend on Nunjucks, Node.js, or a client-side frontend framework.
+
+Official GOV.UK Frontend fixtures belonging to the installed version define rendering correctness.
+
+The target is 100% fixture parity for every implemented component.
+
+## Architecture
+
+```text
+GOV.UK Frontend fixture
+        |
+        v
+Perl component options (Govuk::Params)
+        |
+        v
+Govuk::Render (native ports)
+        |
+        v
+GovukExample::Pages / Views
+        |
+        v
+Server-rendered HTML
+        |
+        v
+String comparison
+        |
+        v
+Expected GOV.UK HTML
+```
+
+## Technology
+
+Use:
+
+- Perl ≥ 5.34
+- Mojolicious
+- `Govuk::Render` native component ports in `lib/Govuk/`
+- `prove` / `Test::More`
+- `cpanfile` + `cpanm -L local`
+
+Do not shell out to Node/Nunjucks for request-time HTML.
+
+The official GOV.UK Frontend fixtures remain authoritative.
+
+## GOV.UK Frontend
+
+Pin an explicit GOV.UK Frontend version (currently **6.5.1**).
+
+Use official GOV.UK Frontend:
+
+- CSS (via Sass pipeline, not long-term prebuilt min.css)
+- JavaScript
+- fonts
+- images
+- assets
+- fixtures
+
+Do not recreate these.
+
+## Understanding components
+
+Before implementing a component:
+
+1. Read the Design System guidance for that component.
+2. Read `template.njk` and `fixtures.json` for the pinned Frontend release.
+3. Port the macro behaviour into `lib/Govuk/` with Nunjucks-parity escaping (`&#39;`, `&#92;`).
+4. Prove byte-for-byte equality for **every** fixture in `t/02-fixture-parity.t`.
+
+Never edit fixture `html` to make tests pass. Never normalise HTML before comparing.
+
+## Non-negotiables
+
+See `AGENTS.md` and `docs/tech-stack.md`. Prefer Design System patterns over inventing UI.

@@ -1,0 +1,17 @@
+.git
+.github
+.cursor
+.idea
+.vscode
+node_modules
+local
+dist
+docs
+coverage
+t
+tests
+*.md
+!cpanfile
+.DS_Store
+.tmp
+.cache
