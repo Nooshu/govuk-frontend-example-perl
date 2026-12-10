@@ -29,6 +29,8 @@
 >
 > This repository is released under the [MIT Licence](LICENSE). See the licence for the full terms.
 
+**Live demo:** <https://govuk-frontend-example-perl-wktjy6gueq-nw.a.run.app/>
+
 **GDS-compliant** government frontend example: **Perl 5.34+ + Mojolicious** generates HTML; **[GOV.UK Frontend](https://frontend.design-system.service.gov.uk/)** **6.5.1** is the only UI library. Native Perl renderers track Frontend macros and match every official fixture. **No** React/Vue/Angular/Svelte for UI.
 
 ## Quick start
