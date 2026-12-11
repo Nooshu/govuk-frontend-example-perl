@@ -5,78 +5,240 @@ alwaysApply: true
 
 # Project goal
 
-Build a server-rendered UK government service using Perl and Mojolicious that produces HTML compatible with GOV.UK Frontend.
+Build a server-rendered UK government service using **Perl** and **Mojolicious** that produces HTML compatible with GOV.UK Frontend.
 
 The project demonstrates that GOV.UK Frontend does not depend on Nunjucks, Node.js, or a client-side frontend framework.
 
-Official GOV.UK Frontend fixtures belonging to the installed version define rendering correctness.
+Official GOV.UK Frontend fixtures for the **pinned** version define rendering correctness.
 
-The target is 100% fixture parity for every implemented component.
+Target **100% fixture parity** for every implemented component (`t/02-fixture-parity.t`).
 
-## Architecture
+Live demo: https://govuk-frontend-example-perl-wktjy6gueq-nw.a.run.app/
+
+# Architecture
 
 ```text
-GOV.UK Frontend fixture
+GOV.UK Frontend fixture (fixtures.json)
         |
         v
-Perl component options (Govuk::Params)
+Govuk::Params / fixture options
         |
         v
-Govuk::Render (native ports)
+Govuk::Render (native ports in lib/Govuk/)
         |
         v
 GovukExample::Pages / Views
         |
         v
-Server-rendered HTML
+Server-rendered HTML (Mojolicious)
         |
         v
-String comparison
+Byte-for-byte string comparison
         |
         v
-Expected GOV.UK HTML
+Expected fixture html
 ```
 
-## Technology
+The application must server-render the complete core experience.
+
+JavaScript may progressively enhance HTML via official GOV.UK Frontend JS (`initAll()`).
+
+Do **not** build a client-rendered SPA.
+
+# Technology
 
 Use:
 
-- Perl ≥ 5.34
-- Mojolicious
-- `Govuk::Render` native component ports in `lib/Govuk/`
+- Perl ≥ 5.34 (`use v5.34; use warnings;`)
+- Mojolicious (`Mojo::Server::Daemon` — single process)
+- Native component ports in `lib/Govuk/`
+- Application code in `lib/GovukExample/`
 - `prove` / `Test::More`
-- `cpanfile` + `cpanm -L local`
+- `cpanfile` + `cpanm --notest -L local --installdeps .`
+- Node **only** for `govuk-frontend` pin, Sass, and shared baseline/docs tests
 
-Do not shell out to Node/Nunjucks for request-time HTML.
+Do **not** shell out to Node/Nunjucks for request-time HTML.
 
-The official GOV.UK Frontend fixtures remain authoritative.
+Prefer core modules and a small CPAN surface (`Crypt::URandom`; optional Brotli). See [safe-dependency-updates](../skills/safe-dependency-updates/SKILL.md).
 
-## GOV.UK Frontend
+# GOV.UK Frontend
 
-Pin an explicit GOV.UK Frontend version (currently **6.5.1**).
+Pin an explicit version (currently **6.5.1** via `package.json` / lockfile).
 
-Use official GOV.UK Frontend:
+GOV.UK Frontend is authoritative for:
 
-- CSS (via Sass pipeline, not long-term prebuilt min.css)
-- JavaScript
-- fonts
-- images
-- assets
-- fixtures
+- component behaviour and options
+- expected HTML (`fixtures.json`)
+- CSS (via this repo’s Sass pipeline — not long-term prebuilt `govuk-frontend.min.css`)
+- JavaScript, fonts, images, other assets
+- accessibility-related markup, ARIA, data attributes
 
-Do not recreate these.
+Do not reimplement Frontend CSS or client-side JS.
 
-## Understanding components
+# Component investigation
 
-Before implementing a component:
+Before implementing or changing a component:
 
-1. Read the Design System guidance for that component.
-2. Read `template.njk` and `fixtures.json` for the pinned Frontend release.
-3. Port the macro behaviour into `lib/Govuk/` with Nunjucks-parity escaping (`&#39;`, `&#92;`).
-4. Prove byte-for-byte equality for **every** fixture in `t/02-fixture-parity.t`.
+1. Read Design System guidance for that component.
+2. Inspect **every** fixture in that component’s `fixtures.json` for the pinned release.
+3. Inspect upstream `template.njk` / Nunjucks macros when behaviour is unclear.
+4. Port macro behaviour into `lib/Govuk/` with Nunjucks-parity escaping (`&#39;`, `\` → `&#92;`).
+5. Prove byte-for-byte equality for **every** fixture in `t/02-fixture-parity.t`.
+
+Never design around only the first or simplest fixture.
 
 Never edit fixture `html` to make tests pass. Never normalise HTML before comparing.
 
-## Non-negotiables
+# Value model (`Govuk::Params`)
 
-See `AGENTS.md` and `docs/tech-stack.md`. Prefer Design System patterns over inventing UI.
+- Missing options: `Undefined()` (`Govuk::Undefined`)
+- JSON `null`: Perl `undef`
+- Trusted HTML: `safe($html)` (`Govuk::Safe`)
+- Numbers: `number('1.50')` preserving spelling
+- Booleans: `true()` / `false()` (`Govuk::Bool`)
+- Objects / attributes: ordered `Govuk::Params` — **never** plain hashes when attribute order matters
+
+# Suggested layout
+
+```text
+lib/
+  Govuk/
+    Render.pm
+    Params.pm
+    Nunjucks.pm
+    Attributes.pm
+    Fixtures.pm
+    Components/
+      Button.pm
+      Forms.pm
+      Chrome.pm
+      Lists.pm
+      Text.pm
+  GovukExample/
+    Pages.pm
+    Views.pm
+    Catalogue.pm
+    Assets.pm
+    Baseline.pm
+    Service.pm
+script/
+  govuk-example
+t/
+  02-fixture-parity.t
+baseline/
+styles/
+```
+
+Keep HTTP routing, journey/domain logic, component rendering, fixture loading, and tests separate.
+
+A component must be renderable without an HTTP request (`Govuk::Render` / `MustRender`).
+
+# Pages and catalogue
+
+- Page shells live in `GovukExample::Pages` / `Views` and call `MustRender` for GOV.UK blocks.
+- Never hand-paste `govuk-*` component markup into pages.
+- `/components` lists every component with a `fixtures.json`.
+- `/components/{name}` shows a live preview and **Versions (Fixtures)** for **every** fixture (including hidden), selected via `?fixture=`.
+- Parity banner compares rendered HTML to fixture `html` with **no** normalisation.
+
+# Escaping and security
+
+Ordinary `text` options must be escaped with Nunjucks-compatible rules.
+
+`html` options require an explicit trusted-HTML path (`safe`).
+
+Never mark arbitrary user input as trusted HTML.
+
+Never bypass escaping to make a fixture pass.
+
+CSRF, sessions, cookies, and response headers follow [`baseline/`](../../baseline/) and `GovukExample` helpers.
+
+# HTTP / process model
+
+- Single `Mojo::Server::Daemon` process (`script/govuk-example` / `npm start`).
+- Do **not** use hypnotoad with the in-memory session store.
+- Listen on `0.0.0.0:$PORT` (IPv4) for Cloud Run.
+- Prefer PRG for form posts; keep validation messages exact.
+
+# Assets and styles
+
+- Sass: `styles/` → `dist/stylesheets/application.css` (`npm run build:styles`).
+- No ad-hoc custom CSS outside the Sass pipeline; no `!important` in service CSS.
+- Fingerprinted CSS/JS URLs; fonts preloaded from stylesheet `.woff2` references.
+- Progressive enhancement: core journey works without JS; keep `js-enabled` / `govuk-frontend-supported` and `initAll()`.
+
+# Testing
+
+```sh
+PERL5LIB=lib:local/lib/perl5 prove -r t
+npm test          # baseline + Sass + Perl
+npm run verify
+```
+
+Tests must cover:
+
+- every official fixture (parity)
+- journey validation and redirects
+- baseline headers / caching kinds where applicable
+
+# Forbidden shortcuts
+
+Never:
+
+- modify an upstream fixture or expected `html`
+- special-case a fixture by name
+- hard-code expected fixture output into a component
+- copy pre-rendered fixture HTML into a component as the long-term approach
+- weaken comparison / normalise HTML to hide differences
+- invoke Nunjucks or Node at request time for component HTML
+- call another language’s GOV.UK implementation at runtime
+- use React, Vue, Angular, Svelte (etc.) for core GOV.UK markup
+- replace GOV.UK Frontend CSS/JS unnecessarily
+- use client JS to repair incorrect server HTML
+
+If a fixture cannot be implemented correctly yet, leave the failure visible and document it.
+
+# CI and upgrades
+
+CI must run docs/npm checks and the full Perl fixture + journey suite. Parity failures fail CI.
+
+When upgrading GOV.UK Frontend:
+
+1. Update the pinned version and lockfile.
+2. Run the existing suite against the new fixtures **without** changing ports first.
+3. Fix `lib/Govuk/` (and pages) for legitimate upstream changes.
+4. Rerun everything; update docs if the public API changed.
+
+Follow [`.cursor/skills/safe-dependency-updates/SKILL.md`](../skills/safe-dependency-updates/SKILL.md). Do not start dependency work while CI is red.
+
+# Code quality
+
+Prefer:
+
+- small modules, explicit exports (`@EXPORT_OK`)
+- idiomatic Mojolicious
+- ordered params for attributes
+- clear separation of Render vs Pages vs Service
+- focused commits with clear messages
+
+Avoid:
+
+- god packages
+- HTML string hacks that diverge from macros
+- mutable global state beyond documented process-local sessions
+- architecture copied blindly from TypeScript/Python/etc.
+
+Also follow `AGENTS.md`, [`docs/perl-conventions.md`](../../docs/perl-conventions.md), and [`docs/tech-stack.md`](../../docs/tech-stack.md).
+
+# Definition of done
+
+A component (or page change) is done when:
+
+- it is server-rendered via `Govuk::Render` / `MustRender`
+- no Nunjucks/Node runtime rendering is involved
+- official Frontend assets are used
+- every applicable fixture passes byte-for-byte
+- escaping and trusted HTML are correct
+- accessibility-related markup matches fixtures
+- catalogue Versions links work when demos are enabled
+- `prove` / `npm test` pass
